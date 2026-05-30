@@ -1,0 +1,182 @@
+/* =========================
+   RESET
+========================= */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* =========================
+   DEFAULT THEME (DARK)
+========================= */
+/* 
+:root {
+
+  --bg-primary: #0f1115;
+
+  --bg-card: #1b1d23;
+
+  --text-primary: #ffffff;
+
+  --text-secondary: #9ca3af;
+
+  --accent-blue: #d40d48;
+
+  --accent-blue-hover: #1d4ed8;
+
+  --border-color: #2b2f36;
+
+  --danger: #dc2626;
+} */
+
+/* =========================
+   LIGHT MODE
+========================= */
+
+body.light-mode {
+  --bg-primary: #f3f4f6;
+
+  --bg-card: #ffffff;
+
+  --text-primary: #111827;
+
+  --text-secondary: #4b5563;
+
+  --accent-blue: #d40d48;
+
+  --accent-blue-hover: #1d4ed8;
+
+  --border-color: #d1d5db;
+
+  --danger: #dc2626;
+
+  --stats-card-1: #e8f0ff;
+  --stats-card-2: #fff6d8;
+  --stats-card-3: #e8faee;
+  --stats-card-4: #f5ecff;
+
+  --stats-card-1-border: #cfe0ff;
+  --stats-card-2-border: #f6e8a8;
+  --stats-card-3-border: #c8efd4;
+  --stats-card-4-border: #e3d2ff;
+}
+
+/* =========================
+   DARK MODE
+========================= */
+
+body.dark-mode {
+  --bg-primary: #0f1115;
+
+  --bg-card: #1b1d23;
+
+  --text-primary: #ffffff;
+
+  --text-secondary: #9ca3af;
+
+  --accent-blue: #d40d48;
+
+  --accent-blue-hover: #1d4ed8;
+
+  --border-color: #2b2f36;
+
+  --danger: #dc2626;
+
+  --stats-card-1: #1a2338;
+  --stats-card-2: #332b12;
+  --stats-card-3: #143222;
+  --stats-card-4: #2a1f3d;
+
+  --stats-card-1-border: #2d4a8f;
+  --stats-card-2-border: #7a6420;
+  --stats-card-3-border: #236b43;
+  --stats-card-4-border: #5f3c8f;
+}
+
+/* =========================
+   BODY
+========================= */
+
+body {
+  background: var(--bg-primary);
+
+  color: var(--text-primary);
+
+  font-family: Inter, sans-serif;
+
+  min-height: 100vh;
+
+  overflow-x: hidden;
+
+  -webkit-font-smoothing: antialiased;
+
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
+}
+
+/* =========================
+   ROOT
+========================= */
+
+#root {
+  background: var(--bg-primary);
+
+  min-height: 100vh;
+
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
+}
+
+/* =========================
+   BUTTON RESET
+========================= */
+
+button {
+  font-family: inherit;
+
+  transition: 0.3s ease;
+}
+
+/* =========================
+   INPUT RESET
+========================= */
+
+input,
+textarea,
+button {
+  outline: none;
+}
+
+/* =========================
+   LINK RESET
+========================= */
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* =========================
+   SCROLLBAR
+========================= */
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-card);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #374151;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4b5563;
+}
