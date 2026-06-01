@@ -25,7 +25,7 @@ import {
   ChatSend,
 } from "../styles/SkinChatAssistant.style.js";
 
-const FLASK_URL = "http://127.0.0.1:5000";
+const FLASK_URL = "http://127.0.0.1:8000";
 
 // ─────────────────────────────────────────────────────────
 // Fetch suggestions via your Flask /suggestions endpoint
@@ -172,7 +172,7 @@ function SkinChatAssistant({ results, isOpen, onClose }) {
             ? {
                 role: "assistant",
                 content:
-                  "Connection error. Make sure Flask is running on port 5000.",
+                  "Connection error. Make sure Flask is running on port 8000.",
               }
             : msg,
         ),

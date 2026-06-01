@@ -47,7 +47,7 @@ function ScanDetailsModal({ scan, onClose }) {
         <SummaryHeader>
 
           <img
-            src={`http://localhost:5000/${scan.image_path}`}
+            src={`http://localhost:8000/${scan.image_path}`}
             alt={`Scan ${scan.id}`}
           />
 

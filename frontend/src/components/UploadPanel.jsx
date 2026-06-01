@@ -72,7 +72,7 @@ function UploadPanel({ onResults }) {
     } catch (err) {
 
       setError(
-        "Analysis failed. Make sure Flask server is running on port 5000."
+        "Analysis failed. Make sure Flask server is running on port 8000."
       );
 
     } finally {

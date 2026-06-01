@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE = 'http://127.0.0.1:5000';  
+const API_BASE = 'http://127.0.0.1:8000';  
 
 // Send an image to Flask and get AI analysis results back
 export const analyzeImage = async (imageFile, userId = 1) => {
@@ -29,7 +29,7 @@ export const getScanResults = async (scanId) => {
 export const deleteScan = async (scanId) => {
 
   const response = await fetch(
-    `http://localhost:5000/delete-scan/${scanId}`,
+    `http://localhost:8000/delete-scan/${scanId}`,
     {
       method: "DELETE",
     }
@@ -41,7 +41,7 @@ export const deleteScan = async (scanId) => {
 export const deleteAllScans = async () => {
 
   const response = await fetch(
-    "http://localhost:5000/delete-all-scans",
+    "http://localhost:8000/delete-all-scans",
     {
       method: "DELETE"
     }
