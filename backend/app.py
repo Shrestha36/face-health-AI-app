@@ -9,6 +9,14 @@ import json
 import sys
 import traceback
 import requests
+from datetime import timedelta
+from flask_jwt_extended import (
+    JWTManager,
+    create_access_token,
+    jwt_required,
+    get_jwt_identity
+)
+import bcrypt
 
 load_dotenv()
 
@@ -33,6 +41,10 @@ CORS(
     supports_credentials=False,
     max_age=600
 )
+app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=1)
+app.config["JWT_SECRET_KEY"] = "face-health-app-secret-key"
+
+jwt = JWTManager(app)
 
 # =========================================================
 # CONFIG
@@ -149,6 +161,130 @@ def call_groq(system_prompt, user_message):
 def home():
     return jsonify({"status": "Face Health API is running", "ai_provider": "Groq", "model": GROQ_MODEL})
 
+@app.route("/register", methods=["POST"])
+def register():
+
+    data = request.get_json()
+
+    name = data.get("name")
+    email = data.get("email")
+    password = data.get("password")
+
+    if not all([name, email, password]):
+        return jsonify({
+            "error": "Missing fields"
+        }), 400
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT id
+        FROM users
+        WHERE email=%s
+        """,
+        (email,)
+    )
+
+    existing_user = cursor.fetchone()
+
+    if existing_user:
+        return jsonify({
+            "error": "Email already exists"
+        }), 409
+
+    password_hash = bcrypt.hashpw(
+        password.encode(),
+        bcrypt.gensalt()
+    ).decode()
+
+    cursor.execute(
+        """
+        INSERT INTO users
+        (
+            name,
+            email,
+            password_hash
+        )
+        VALUES (%s,%s,%s)
+        """,
+        (
+            name,
+            email,
+            password_hash
+        )
+    )
+
+    conn.commit()
+
+    cursor.close()
+    conn.close()
+
+    return jsonify({
+        "message": "User created"
+    }), 201
+
+@app.route("/login", methods=["POST"])
+def login():
+
+    data = request.get_json()
+
+    email = data.get("email")
+    password = data.get("password")
+
+    conn = get_connection()
+
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT
+            id,
+            name,
+            email,
+            password_hash
+        FROM users
+        WHERE email=%s
+        """,
+        (email,)
+    )
+
+    user = cursor.fetchone()
+
+    cursor.close()
+    conn.close()
+
+    if not user:
+        return jsonify({
+            "error": "Invalid credentials"
+        }), 401
+
+    stored_hash = user[3]
+
+    valid_password = bcrypt.checkpw(
+        password.encode(),
+        stored_hash.encode()
+    )
+
+    if not valid_password:
+        return jsonify({
+            "error": "Invalid credentials"
+        }), 401
+
+    token = create_access_token(
+        identity=str(user[0])
+    )
+
+    return jsonify({
+        "token": token,
+        "user": {
+            "id": user[0],
+            "name": user[1],
+            "email": user[2]
+        }
+    })
+
 @app.route("/uploads/<path:filename>")
 def uploaded_file(filename):
     # filename will be e.g. "scan_1_7.jpg"
@@ -156,12 +292,13 @@ def uploaded_file(filename):
     return send_from_directory(UPLOAD_FOLDER, filename)
 
 @app.route("/analyze", methods=["POST"])
+@jwt_required()
 def analyze():
     if "image" not in request.files:
         return jsonify({"error": "No image provided"}), 400
 
     file    = request.files["image"]
-    user_id = request.form.get("user_id", 1)
+    user_id = get_jwt_identity()
 
     filename  = "scan_" + str(user_id) + "_" + str(len(os.listdir(UPLOAD_FOLDER))) + ".jpg"
     save_path = os.path.join(UPLOAD_FOLDER, filename)
@@ -202,18 +339,21 @@ def analyze():
             "severity":        ai_data["severity"],
             "recommendations": ai_data["recommendations"],
             # Return the full image URL so React can display it immediately
-            "image_url":       "http://127.0.0.1:5000/" + db_image_path
+            "image_url":       "http://127.0.0.1:8000/" + db_image_path
         })
 
     except Exception as e:
         traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
+@app.route("/history", methods=["GET"])
+@jwt_required()
+def history():
 
-@app.route("/history/<int:user_id>")
-def history(user_id):
+    user_id = get_jwt_identity()
+
     conn = get_connection()
-    cur  = conn.cursor()
+    cur = conn.cursor()
 
     cur.execute("""
         SELECT id, image_path, scanned_at
@@ -221,57 +361,75 @@ def history(user_id):
         WHERE user_id = %s
         ORDER BY scanned_at DESC
     """, (user_id,))
+
     scans = cur.fetchall()
 
     history_data = []
+
     for scan in scans:
-        scan_id    = scan[0]
-        image_path = scan[1]   # stored as "uploads/scan_1_7.jpg"
+
+        scan_id = scan[0]
+        image_path = scan[1]
 
         cur.execute("""
-            SELECT condition, confidence FROM results
-            WHERE scan_id = %s ORDER BY confidence DESC
+            SELECT condition, confidence
+            FROM results
+            WHERE scan_id = %s
+            ORDER BY confidence DESC
         """, (scan_id,))
+
         predictions = cur.fetchall()
 
         prediction_list = [
-            {"condition": p[0], "confidence": float(p[1])}
+            {
+                "condition": p[0],
+                "confidence": float(p[1])
+            }
             for p in predictions
         ]
-        top_condition = prediction_list[0] if prediction_list else None
 
-        ai_data = {"severity": "low", "recommendations": []}
+        top_condition = (
+            prediction_list[0]
+            if prediction_list
+            else None
+        )
+
+        ai_data = {
+            "severity": "low",
+            "recommendations": []
+        }
+
         if top_condition:
             ai_data = generate_recommendations(
                 top_condition["condition"],
                 top_condition["confidence"]
             )
 
-        # ── KEY FIX: always return a full image_url ──────
-        # Strip any absolute path prefix that might have
-        # crept in from older scans, keep only the filename
         if image_path:
-            # Normalise: extract just the filename
             just_filename = os.path.basename(image_path)
-            full_image_url = "http://127.0.0.1:5000/uploads/" + just_filename
+            full_image_url = (
+                f"http://127.0.0.1:8000/uploads/{just_filename}"
+            )
         else:
             full_image_url = ""
 
         history_data.append({
-            "id":              scan_id,
-            "image_path":      image_path,
-            "image_url":       full_image_url,   # ← use this in React
-            "scanned_at":      str(scan[2]),
-            "top_condition":   top_condition,
-            "predictions":     prediction_list,
+            "id": scan_id,
+            "image_path": image_path,
+            "image_url": full_image_url,
+            "scanned_at": str(scan[2]),
+            "top_condition": top_condition,
+            "predictions": prediction_list,
             "recommendations": ai_data["recommendations"],
-            "severity":        ai_data["severity"]
+            "severity": ai_data["severity"]
         })
 
     cur.close()
     conn.close()
-    return jsonify({"scans": history_data})
 
+    return jsonify({
+        "scans": history_data
+    })
 # =========================================================
 # ROUTE: GET SCAN DETAILS
 # =========================================================
@@ -296,7 +454,8 @@ def get_scan(scan_id):
 # ROUTE: DELETE SCAN
 # =========================================================
 
-@app.route("/delete-scan/<int:scan_id>", methods=["DELETE", "OPTIONS"])
+@app.route("/delete-scan/<int:scan_id>", methods=["DELETE"])
+@jwt_required()
 def delete_scan(scan_id):
     if request.method == "OPTIONS":
         res = jsonify({"status": "ok"})
@@ -464,4 +623,4 @@ def suggestions():
 # =========================================================
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(host="0.0.0.0", port=8000, debug=True)
